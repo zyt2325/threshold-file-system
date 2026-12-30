@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+{% block title %}使用指南 · 门限文件共管系统{% endblock %}
+{% block content %}
+<section class="page-title">
+  <div><h1>使用指南</h1><p>文件加密由一人发起，文件密钥由多人分持；达到约定门限后，成员分别提交份额，由系统验签、核对承诺并完成协同解密。</p></div>
+  <a class="button secondary" href="{{ url_for('index') }}">新建保护任务</a>
+</section>
+<section class="panel">
+  <div class="panel-heading"><h2>一次完整的协同解密流程</h2><span>常规操作约 3 分钟</span></div>
+  <ol class="guide-steps">
+    <li><strong>创建保护任务</strong><p>在“文件保护”页选择需要保护的文件，设置恢复门限 t 和总份额 n（默认 3 / 5）。系统生成一次性随机文件密钥，以 AES-256-GCM 认证加密文件，再用 Shamir 多项式把密钥拆成 n 份签名份额，同时公开 t 项 Feldman 承诺。原文件不写入磁盘。</p></li>
+    <li><strong>分发份额</strong><p>在任务详情页下载各编号的 JSON 份额，每名成员只保留自己的一份；份额指纹和验签公钥指纹可用于线下核对。</p></li>
+    <li><strong>创建恢复房间</strong><p>在任务详情页创建临时恢复房间并复制链接，发给参与本次恢复的成员。链接只在有效期内可用，过期自动失效。</p></li>
+    <li><strong>成员分别提交份额</strong><p>每名成员在自己的设备上打开房间链接并上传自己的份额。系统逐份检查任务编号、文件摘要、门限参数、Ed25519 签名与 Feldman 承诺，并拒绝重复编号；不足 t 份时不提供恢复入口。</p></li>
+    <li><strong>达到门限后恢复</strong><p>有效份额达到 t 份后点击“执行门限恢复与认证解密”。系统用拉格朗日插值恢复文件密钥，核对 C<sub>0</sub>，再完成 AES-GCM 认证解密和 SHA-256 校验，提供原文件与恢复记录单下载。</p></li>
+    <li><strong>独立验签与安全实验</strong><p>“份额验签”可单独检查任意一份份额是否有效，不触发恢复；“安全实验”可随时重跑九项安全实验和两组性能测试，并下载原始 JSON。</p></li>
+  </ol>
+</section>
+<div class="workspace-grid">
+  <section class="panel">
+    <div class="panel-heading"><h2>本机运行</h2><span>Python 3.10 及以上</span></div>
+    <p class="panel-text">解压源码后在项目目录执行：</p>
+    <pre class="code-block">python -m pip install -r requirements.txt
+python app.py</pre>
+    <p class="panel-text">浏览器打开 http://127.0.0.1:5000。Windows 也可以直接双击“启动系统.bat”，首次运行会自动创建虚拟环境并安装依赖。</p>
+  </section>
+  <section class="panel">
+    <div class="panel-heading"><h2>容器部署</h2><span>Docker / Gunicorn</span></div>
+    <p class="panel-text">源码提供 Dockerfile、docker-compose.yml 与 Procfile，可在支持 Docker 的服务器或云平台运行：</p>
+    <pre class="code-block">docker compose up --build -d</pre>
+    <p class="panel-text">部署时设置固定的 APP_SECRET_KEY 与持久化数据目录 THRESHOLD_DATA_ROOT（如 /data），并由反向代理或云平台提供 HTTPS。</p>
+  </section>
+</div>
+<div class="workspace-grid">
+  <section class="panel">
+    <div class="panel-heading"><h2>环境变量</h2><span>部署时按需设置</span></div>
+    <ul class="check-list">
+      <li>APP_SECRET_KEY：会话与 CSRF 令牌的签名密钥，多实例必须保持一致。</li>
+      <li>THRESHOLD_DATA_ROOT：任务、份额与恢复会话的持久化目录。</li>
+      <li>PUBLIC_DEMO：设为 true 时进入公开体验模式，只显示当前浏览器创建的任务。</li>
+      <li>TRUST_PROXY：仅在可信反向代理正确传递协议与主机头时启用。</li>
+      <li>HOST、PORT：本地监听地址与端口，默认 127.0.0.1:5000。</li>
+    </ul>
+  </section>
+  <section class="panel">
+    <div class="panel-heading"><h2>安全模型与边界</h2><span>设计时明确的能力范围</span></div>
+    <ul class="check-list">
+      <li>机密性：文件以 AES-256-GCM 加密，任务数据不保存明文与文件密钥；少于 t 份份额无法恢复密钥。</li>
+      <li>完整性：Ed25519 签名保护份额字段，任意改动都会验签失败；AES-GCM 认证标签可以发现密文篡改。</li>
+      <li>可验证性：Feldman 承诺可检验份额是否来自分发时的同一条多项式，可拦截恶意分发者。</li>
+      <li>边界：随机链接与秘密共享不等于成员身份认证，恢复记录单的证据哈希不是第三方签名。</li>
+      <li>生产使用还需：账户与权限、恢复审批、份额撤销、分布式限流、备份与审计保护。</li>
+    </ul>
+  </section>
+</div>
+{% endblock %}

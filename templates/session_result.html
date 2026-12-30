@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }} · 多人协同恢复{% endblock %}
+{% block content %}
+<section class="result-panel {{ 'success' if success else 'failure' }}">
+  <div class="result-code">{{ '通过' if success else '拒绝' }}</div>
+  <div><h1>{{ title }}</h1><p>{{ task.original_name }} · {{ task.threshold }} / {{ task.total }} 门限</p></div>
+</section>
+<section class="panel result-detail">
+  <h2>实际验证结果</h2>
+  <p>{{ detail }}</p>
+  {% if success %}
+  <dl class="evidence-list">
+    <div><dt>原文件 SHA-256</dt><dd class="mono">{{ task.sha256 }}</dd></div>
+    <div><dt>恢复记录编号</dt><dd class="mono">{{ record.record_id }}</dd></div>
+    <div><dt>参与份额</dt><dd>{% for item in record.submitted_shares %}份额 {{ item.x }}{{ '、' if not loop.last else '' }}{% endfor %}</dd></div>
+    <div><dt>记录单证据哈希</dt><dd class="mono">{{ record.evidence_sha256 }}</dd></div>
+  </dl>
+  <div class="result-note">恢复记录单不包含份额纵坐标、文件密钥或明文。证据哈希用于检查记录内容变化，不代表第三方签名。</div>
+  {% endif %}
+  <div class="action-row">
+    {% if success %}<a class="button primary" href="{{ url_for('download_session_file', session_id=recovery.id) }}">下载恢复文件</a><a class="button secondary" href="{{ url_for('download_recovery_record', session_id=recovery.id) }}">下载恢复记录单</a>{% endif %}
+    <a class="button secondary" href="{{ url_for('recovery_session_page', session_id=recovery.id) }}">返回恢复房间</a>
+  </div>
+</section>
+{% endblock %}

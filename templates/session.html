@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+{% block title %}多人恢复房间 · {{ task.original_name }}{% endblock %}
+{% block content %}
+<div class="breadcrumb"><a href="{{ url_for('task_detail', task_id=task.id) }}">返回任务</a><span>/</span><span>多人恢复房间</span></div>
+<section class="page-title">
+  <div><h1>多人协同恢复</h1><p>{{ task.original_name }} · 每位成员在自己的设备上打开本页并提交一份份额。</p></div>
+  <button class="button secondary" type="button" data-copy="{{ url_for('recovery_session_page', session_id=recovery.id, _external=True) }}">复制房间链接</button>
+</section>
+
+<section class="recovery-status panel">
+  <div class="status-heading"><div><span>当前进度</span><strong>{{ recovery.submissions|length }} / {{ task.threshold }} 份有效份额</strong></div><span class="session-state {{ recovery.status }}">{{ {'collecting':'正在收集','ready':'已达到门限','completed':'恢复已完成','expired':'会话已过期'}.get(recovery.status, recovery.status) }}</span></div>
+  <progress value="{{ recovery.submissions|length }}" max="{{ task.threshold }}">{{ recovery.submissions|length }}/{{ task.threshold }}</progress>
+  <p>共分发 {{ task.total }} 份，本次至少需要 {{ task.threshold }} 份。有效时间至 {{ recovery.expires_at|short_time }}。</p>
+</section>
+
+<div class="workspace-grid recovery-workspace">
+  <section class="panel">
+    <div class="panel-heading"><h2>成员提交入口</h2><span>可一次选择一份或多份</span></div>
+    {% if recovery.status == 'collecting' %}
+    <form method="post" action="{{ url_for('submit_to_session', session_id=recovery.id) }}" enctype="multipart/form-data" class="form-stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>选择本人持有的 JSON 份额<input type="file" name="shares" accept=".json" multiple data-file-input required><span class="file-selection" data-file-name>系统会立即验证任务、摘要、参数和签名。</span></label>
+      <button class="button primary" type="submit">验证并提交份额</button>
+    </form>
+    {% elif recovery.status == 'ready' %}
+      <p class="panel-text">门限已经满足，无需再上传其他份额。执行恢复时，系统会对全部已收份额重新验签。</p>
+      {% if not recovery.recovery_record %}<form method="post" action="{{ url_for('restore_session', session_id=recovery.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button primary" type="submit">执行门限恢复与认证解密</button></form>{% endif %}
+    {% elif recovery.status == 'expired' %}<div class="empty">会话已过期，临时份额和明文已清除。请返回任务重新创建。</div>
+    {% else %}<div class="empty">本次恢复已完成。可继续下载不含秘密的恢复记录单。</div>{% endif %}
+    {% if recovery.download_ready %}<a class="button primary spaced" href="{{ url_for('download_session_file', session_id=recovery.id) }}">下载恢复文件</a>{% endif %}
+    {% if recovery.recovery_record %}<a class="button secondary spaced" href="{{ url_for('download_recovery_record', session_id=recovery.id) }}">下载恢复记录单</a>{% endif %}
+  </section>
+
+  <section class="panel">
+    <div class="panel-heading"><h2>本页不会公开的内容</h2><span>最小化展示</span></div>
+    <ul class="check-list">
+      <li>不显示任何份额的纵坐标和完整 JSON 内容。</li>
+      <li>不显示文件密钥，也不提供密文直接下载。</li>
+      <li>提交记录仅包含份额编号、指纹和提交时间。</li>
+      <li>恢复后清除临时份额；文件下载后清除临时明文。</li>
+    </ul>
+  </section>
+</div>
+
+<section class="panel">
+  <div class="panel-heading"><h2>已接收的成员份额</h2><span>{{ recovery.submissions|length }} 份</span></div>
+  {% if recovery.submissions %}<div class="table-wrap"><table><thead><tr><th>份额编号</th><th>份额指纹</th><th>提交时间</th><th>验证状态</th></tr></thead><tbody>{% for item in recovery.submissions %}<tr><td>份额 {{ '%02d'|format(item.x) }}</td><td class="mono">{{ item.fingerprint }}</td><td>{{ item.submitted_at|short_time }}</td><td><span class="status-text">签名与承诺有效</span></td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty">尚未收到份额。请将本页链接发给第一名成员。</div>{% endif %}
+</section>
+{% endblock %}

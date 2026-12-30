@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }} · 协同恢复{% endblock %}
+{% block content %}
+<section class="result-panel {{ 'success' if success else 'failure' }}"><div class="result-code">{{ '通过' if success else '拒绝' }}</div><div><h1>{{ title }}</h1><p>{{ task.original_name }} · {{ task.threshold }} / {{ task.total }} 门限</p></div></section>
+<section class="panel result-detail">
+  <h2>实际验证结果</h2>
+  {% for detail in details %}<p>{{ detail }}</p>{% endfor %}
+  <div class="action-row">{% if success %}<a class="button primary" href="{{ url_for('download_recovered', task_id=task.id) }}">下载恢复文件</a>{% endif %}<a class="button secondary" href="{{ url_for('task_detail', task_id=task.id) }}">返回任务详情</a>{% if not success %}<a class="button secondary" href="{{ url_for('experiments_page') }}">查看安全实验</a>{% endif %}</div>
+</section>
+{% endblock %}

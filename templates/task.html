@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+{% block title %}{{ task.original_name }} · 任务详情{% endblock %}
+{% block content %}
+<div class="breadcrumb"><a href="{{ url_for('index') }}">文件保护</a><span>/</span><span>任务详情</span></div>
+<section class="page-title task-title">
+  <div><h1>{{ task.original_name }}</h1><p class="mono">任务编号：{{ task.id }}</p></div>
+  <button class="button secondary" type="button" data-copy="{{ url_for('task_detail', task_id=task.id, _external=True) }}">复制任务链接</button>
+</section>
+
+<section class="detail-line">
+  <div><span>保护方式</span><strong>AES-256-GCM</strong></div>
+  <div><span>恢复规则</span><strong>{{ task.threshold }} / {{ task.total }} 门限</strong></div>
+  <div><span>原文件大小</span><strong>{{ task.original_size|filesize }}</strong></div>
+  <div><span>创建时间</span><strong>{{ task.created_at|short_time }}</strong></div>
+</section>
+
+<section class="panel">
+  <div class="panel-heading"><h2>1. 分发签名份额</h2><span>每个编号只发给一名成员</span></div>
+  <div class="table-wrap"><table class="share-table"><thead><tr><th>份额编号</th><th>份额指纹（用于人工核对）</th><th>格式</th><th>操作</th></tr></thead><tbody>
+    {% for share in task.shares %}<tr><td><strong>份额 {{ '%02d'|format(share.x) }}</strong></td><td class="mono">{{ share.fingerprint }}</td><td>JSON + Ed25519 签名</td><td><a class="inline-link" href="{{ url_for('download_share', task_id=task.id, filename=share.file) }}">下载份额</a></td></tr>{% endfor %}
+  </tbody></table></div>
+  <div class="evidence-line"><span>任务验签公钥指纹</span><code>{{ task.public_key_fingerprint }}</code></div>
+</section>
+
+<div class="workspace-grid recovery-workspace">
+  <section class="panel">
+    <div class="panel-heading"><h2>2. 发起多人协同恢复</h2><span>推荐：支持不同设备分别提交</span></div>
+    <p class="panel-text">系统生成一个临时恢复房间。把房间链接发给参与成员，每个人上传自己的份额；页面只显示编号、指纹和门限进度。</p>
+    <form method="post" action="{{ url_for('create_session', task_id=task.id) }}" class="inline-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>有效期<select name="ttl_minutes"><option value="30">30 分钟</option><option value="60">1 小时</option><option value="120">2 小时</option><option value="1440">24 小时</option></select></label>
+      <button class="button primary" type="submit">创建恢复房间</button>
+    </form>
+    {% if task.get('recovery_sessions', []) %}<div class="session-links"><strong>已创建的恢复房间</strong>{% for item in task.get('recovery_sessions', []) %}<div><a class="inline-link" href="{{ url_for('recovery_session_page', session_id=item.id) }}">打开恢复房间</a><span>创建于 {{ item.created_at|short_time }}</span><button class="copy-button" type="button" data-copy="{{ url_for('recovery_session_page', session_id=item.id, _external=True) }}">复制链接</button></div>{% endfor %}</div>{% endif %}
+  </section>
+
+  <section class="panel">
+    <div class="panel-heading"><h2>多人恢复的安全规则</h2><span>由服务器实际执行</span></div>
+    <ul class="check-list">
+      <li>每份重新检查任务编号、文件摘要、门限参数和 Ed25519 签名。</li>
+      <li>每份份额还要通过 Feldman 承诺校验：g^y 必须等于承诺按 x 的幂次组合出的群元素。</li>
+      <li>相同编号不能重复计数，少一份也不会提前恢复。</li>
+      <li>达到 {{ task.threshold }} 份后，再进行插值和 AES-GCM 认证解密。</li>
+      <li>恢复成功后删除会话中的份额内容；下载后删除临时明文。</li>
+    </ul>
+  </section>
+</div>
+
+<details class="quick-recovery">
+  <summary>单机快速验证（同一台电脑上一次选择多份份额，不代替多人协作流程）</summary>
+  <form method="post" action="{{ url_for('recover', task_id=task.id) }}" enctype="multipart/form-data" class="form-stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>一次选择多份份额<input type="file" name="shares" accept=".json" multiple data-file-input required><span class="file-selection" data-file-name>本任务至少需要 {{ task.threshold }} 份。</span></label>
+    <button class="button secondary" type="submit">验证并恢复文件</button>
+  </form>
+  {% if task.recovered_ready %}<a class="button primary" href="{{ url_for('download_recovered', task_id=task.id) }}">下载已恢复文件</a>{% endif %}
+</details>
+
+<section class="panel">
+  <div class="panel-heading"><h2>3. 任务证据</h2><span>用于复现和结果核对</span></div>
+  <dl class="evidence-list">{% if task.get('feldman_commitments') %}<div><dt>Feldman 承诺</dt><dd class="mono">共 {{ task.feldman_commitments|length }} 项，C0 = {{ task.feldman_commitments[0] }}</dd></div>{% endif %}<div><dt>原文件 SHA-256</dt><dd class="mono">{{ task.sha256 }}</dd></div><div><dt>AES-GCM Nonce</dt><dd class="mono">{{ task.nonce }}</dd></div><div><dt>存储内容</dt><dd>密文、签名份额、Feldman 承诺、公开参数与操作日志；不保存原始明文和任务签名私钥。</dd></div></dl>
+</section>
+
+<section class="panel">
+  <div class="panel-heading"><h2>操作日志</h2><span>{{ task.logs|length }} 条真实记录</span></div>
+  <div class="table-wrap"><table><thead><tr><th>时间</th><th>操作</th><th>结果</th><th>详细说明</th></tr></thead><tbody>
+  {% for log in task.logs|reverse %}<tr><td>{{ log.time|short_time }}</td><td>{{ log.action }}</td><td><span class="result {{ log.result }}">{{ log.result }}</span></td><td>{{ log.detail }}</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endblock %}

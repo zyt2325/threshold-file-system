@@ -1,0 +1,14 @@
+services:
+  web:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      APP_SECRET_KEY: "${APP_SECRET_KEY:?Please set APP_SECRET_KEY}"
+      THRESHOLD_DATA_ROOT: /data
+      PUBLIC_DEMO: "true"
+      TRUST_PROXY: "true"
+      PORT: "8080"
+    volumes:
+      - ./data:/data
+    restart: unless-stopped

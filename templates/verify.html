@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% block title %}份额验签 · 门限文件共管系统{% endblock %}
+{% block content %}
+<section class="page-title"><div><h1>独立份额验签</h1><p>不恢复文件，只检查一份份额是否属于指定任务、签名是否有效、门限参数和文件摘要是否一致。</p></div></section>
+<div class="workspace-grid">
+  <section class="panel">
+    <div class="panel-heading"><h2>验证一份 JSON 份额</h2><span>不会执行密钥恢复</span></div>
+    <form method="post" enctype="multipart/form-data" class="form-stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>任务编号或完整任务链接<input type="text" name="task_id" value="{{ request.form.get('task_id', '') }}" placeholder="粘贴任务链接即可" required></label>
+      <label>需要验证的份额<input type="file" name="share" accept=".json" data-file-input required><span class="file-selection" data-file-name>仅读取这一份文件，不参与多人恢复。</span></label>
+      <button class="button primary" type="submit">开始验证</button>
+    </form>
+  </section>
+  <section class="panel">
+    <div class="panel-heading"><h2>验签能证明什么</h2><span>安全边界</span></div>
+    <ul class="check-list"><li>可以证明：份额字段在签发后没有被修改。</li><li>可以证明：份额与当前任务的公钥、文件摘要和门限参数匹配。</li><li>可以证明：份额落在分发性公开的 Feldman 承诺多项式上。</li><li>不能证明：上传者就是现实中的指定成员。</li><li>不能替代：账户认证、恢复审批和份额撤销。</li></ul>
+  </section>
+</div>
+{% if result %}
+<section class="verification-result {{ 'valid' if result.valid else 'invalid' }}">
+  <h2>{{ '验证通过' if result.valid else '验证未通过' }}</h2>
+  <p>{{ result.message }}</p>
+  {% if result.valid %}<dl class="evidence-list"><div><dt>文件</dt><dd>{{ result.task.original_name }}</dd></div><div><dt>份额编号</dt><dd>{{ result.x }}</dd></div><div><dt>门限参数</dt><dd>{{ result.task.threshold }} / {{ result.task.total }}</dd></div><div><dt>Feldman 承诺</dt><dd>{{ '校验通过' if result.commitment_checked else '任务未提供承诺' }}</dd></div><div><dt>份额指纹</dt><dd class="mono">{{ result.fingerprint }}</dd></div></dl>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

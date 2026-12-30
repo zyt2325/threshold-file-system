@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% block title %}安全实验 · 门限文件共管系统{% endblock %}
+{% block content %}
+<section class="page-title"><div><h1>安全实验</h1><p>每次点击都会重新生成随机密钥并执行算法。结果不是预设文本，可下载原始 JSON 复核。</p></div><form method="post" action="{{ url_for('experiments_run') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button primary" type="submit">重新运行全部实验</button></form></section>
+{% if results %}
+<section class="experiment-banner {{ 'pass' if results.all_passed else 'fail' }}"><strong>{{ results.passed_count }} / {{ results.tests|length }}</strong><div><h2>{{ '全部符合安全预期' if results.all_passed else '存在未通过项目' }}</h2><p>运行时间 {{ results.timestamp|short_time }} · Python {{ results.environment.python }} · {{ results.environment.system }} {{ results.environment.architecture }}</p></div><a class="button secondary" href="{{ url_for('download_results') }}">下载原始 JSON</a></section>
+<section class="panel">
+  <div class="panel-heading"><h2>正确性与攻击场景</h2><span>“通过”表示实际行为符合预期，不表示攻击成功</span></div>
+  <div class="table-wrap"><table class="experiment-table"><thead><tr><th>序号</th><th>实验场景</th><th>预期行为</th><th>实际运行结果</th><th>耗时 / ms</th><th>判定</th></tr></thead><tbody>
+  {% for test in results.tests %}<tr><td>{{ test.number }}</td><td><strong>{{ test.name }}</strong></td><td>{{ test.expectation }}</td><td>{{ test.actual }}</td><td class="number">{{ '%.4f'|format(test.elapsed_ms) }}</td><td><span class="result {{ '成功' if test.passed else '失败' }}">{{ '通过' if test.passed else '未通过' }}</span></td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+<div class="workspace-grid">
+<section class="panel"><div class="panel-heading"><h2>门限参数性能</h2><span>每组重复 15 次，取算术平均</span></div><div class="table-wrap"><table><thead><tr><th>(t, n)</th><th>拆分 / ms</th><th>恢复 / ms</th></tr></thead><tbody>{% for row in results.sharing_performance %}<tr><td>{{ row.scheme }}</td><td class="number">{{ '%.4f'|format(row.split_avg_ms) }}</td><td class="number">{{ '%.4f'|format(row.recover_avg_ms) }}</td></tr>{% endfor %}</tbody></table></div></section>
+<section class="panel"><div class="panel-heading"><h2>文件加解密性能</h2><span>每组重复 10 次，含认证标签</span></div><div class="table-wrap"><table><thead><tr><th>文件大小</th><th>加密 / ms</th><th>解密 / ms</th></tr></thead><tbody>{% for row in results.file_performance %}<tr><td>{{ row.size_label }}</td><td class="number">{{ '%.4f'|format(row.encrypt_avg_ms) }}</td><td class="number">{{ '%.4f'|format(row.decrypt_avg_ms) }}</td></tr>{% endfor %}</tbody></table></div></section>
+</div>
+<section class="panel"><div class="panel-heading"><h2>实验结论与边界</h2></div><p class="panel-text">实验验证了门限恢复、份额验签、Feldman 承诺对恶意分发者的拦截、重复份额拦截和认证加密篡改检测。性能数据只反映本次运行环境。{{ results.tests|length }} 项测试通过不等于系统绝对安全，秘密共享本身也不等于持有人身份认证。</p></section>
+{% else %}<section class="panel empty"><h2>尚未生成实验数据</h2><p>点击“重新运行全部实验”，系统会执行全部安全实验（含 Feldman 承诺与恶意分发者拦截）及两组性能测试。</p></section>{% endif %}
+{% endblock %}

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}门限文件共管系统{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="brand" href="{{ url_for('index') }}">
+      <span class="brand-symbol" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <span><strong>门限文件共管系统</strong><small>多人授权 · 协同恢复</small></span>
+    </a>
+    <nav class="main-nav" aria-label="主导航">
+      <a class="{{ 'active' if request.endpoint in ['index', 'create', 'task_detail'] else '' }}" href="{{ url_for('index') }}"><span>01</span>文件保护</a>
+      <a class="{{ 'active' if request.endpoint == 'verify_share_page' else '' }}" href="{{ url_for('verify_share_page') }}"><span>02</span>份额验签</a>
+      <a class="{{ 'active' if request.endpoint in ['experiments_page', 'experiments_run'] else '' }}" href="{{ url_for('experiments_page') }}"><span>03</span>安全实验</a>
+      <a class="{{ 'active' if request.endpoint == 'guide' else '' }}" href="{{ url_for('guide') }}"><span>04</span>使用指南</a>
+    </nav>
+    <div class="sidebar-note">
+      <strong>当前算法组合</strong>
+      <p>AES-256-GCM<br>Shamir (t,n)<br>Feldman VSS<br>Ed25519</p>
+    </div>
+  </aside>
+  <div class="main-shell">
+    <header class="topbar">
+      <span>可验证门限秘密共享 · 重要文件协同解密</span>
+      <a href="{{ url_for('guide') }}">第一次使用？查看操作步骤</a>
+    </header>
+    <main class="container">
+      {% if public_demo %}<div class="demo-notice"><strong>公开体验环境</strong>　请勿上传真实敏感文件。任务通过随机链接访问，当前浏览器仅显示本人创建的任务。</div>{% endif %}
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}
+      {% endwith %}
+      {% block content %}{% endblock %}
+    </main>
+    <footer>门限文件共管系统 · 可验证门限秘密共享 · 实验数据来自实际算法运行</footer>
+  </div>
+</div>
+</body>
+</html>

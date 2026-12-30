@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }} · 门限文件共管系统{% endblock %}
+{% block content %}
+<section class="panel">
+  <div class="panel-heading"><h2>{{ title }}</h2></div>
+  <p class="panel-text">{{ message }}</p>
+  <p><a class="button secondary" href="{{ url_for('index') }}">返回首页</a></p>
+</section>
+{% endblock %}
